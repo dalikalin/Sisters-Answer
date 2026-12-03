@@ -1,0 +1,5 @@
+anthropic
+python-telegram-bot
+python-dotenv
+requests
+beautifulsoup4
