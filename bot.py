@@ -7,6 +7,7 @@ import os      # to read secrets from the environment
 import re      # to split text into words
 import json    # to read site_data.json
 import math    # for the maths that gives rare words more weight
+from datetime import date    # to know today's date
 from dotenv import load_dotenv                    # reads the .env file
 from anthropic import AsyncAnthropic              # lets us talk to Claude
 from telegram import Update
@@ -97,7 +98,7 @@ for chunk in CHUNKS:
 # Give every word a weight: common words get near 0, rare words get a high weight
 WEIGHTS = {word: math.log(len(CHUNKS) / count) for word, count in word_counts.items()}
 
-def find_best_chunks(question, how_many=5):
+def find_best_chunks(question, how_many=15):
     # Return the chunks that best match the question (highest score first)
     question_words = get_words(question)
 
@@ -123,6 +124,9 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Runs for every normal text message
     question = update.message.text
     best = find_best_chunks(question)
+    # Take every piece from the pages the search picked, not just one part
+    urls = [c["url"] for c in best]
+    best = [c for c in CHUNKS if c["url"] in urls]
 
     # If nothing matched at all, don't spend money asking Claude
     if not best:
@@ -136,11 +140,16 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Ask Claude to answer using only that text
         response = await claude.messages.create(
             model=MODEL,
-            max_tokens=500,
+            max_tokens=4000,
             system=SYSTEM_PROMPT,
             messages=[{
                 "role": "user",
-                "content": f"Website text:\n{website_text}\n\nQuestion: {question}",
+                # Give Claude today's date so it can spot old information
+                "content": (
+                    f"Today's date: {date.today()}\n"
+                    "If an event or deadline is before today, say it has passed.\n\n"
+                    f"Website text:\n{website_text}\n\nQuestion: {question}"
+                ),
             }],
         )
         # Claude's reply can have several blocks (some are "thinking").
@@ -160,6 +169,13 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         choice = match.group(1)
         if choice.isdigit() and 1 <= int(choice) <= len(best):
             reply += "\n\nSource: " + best[int(choice) - 1]["url"]
+        # Telegram refuses blank messages, so check before sending
+    if not reply.strip():
+        # Show in the terminal why Claude stopped, to help us find the cause
+        print("Empty reply. Stop reason:", response.stop_reason)
+        # Give the user a message instead of nothing
+        reply = "Sorry, I could not answer that. Please try asking in another way."
+
     await update.message.reply_text(reply)
 
 # Set up the bot and connect our functions to it

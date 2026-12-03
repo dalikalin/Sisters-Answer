@@ -9,10 +9,23 @@ from urllib.parse import urljoin, urlparse      # helpers for working with links
 
 START_URL = "https://www.sistersofcode.org/"    # the page we start from
 DOMAIN = urlparse(START_URL).netloc             # the website name, so we stay on this site
-MAX_PAGES = 100                                 # safety limit so it never runs forever
+MAX_PAGES = 400                                 # safety limit so it never runs forever
 SKIP_WORDS = ["/hashtags/", "/tags/"]           # skip these repeated tag pages
 
+# Read the sitemap so we also visit pages that are hard to reach by links
+def get_links(url):
+    # Return every web address listed in a sitemap file
+    response = requests.get(url, timeout=15)
+    response.raise_for_status()  # stop with an error if the download failed
+    soup = BeautifulSoup(response.text, "html.parser")
+    return [tag.get_text(strip=True) for tag in soup.find_all("loc")]
+
 to_visit = [START_URL]   # pages waiting to be visited
+for link in get_links(START_URL + "sitemap.xml"):
+    if link.endswith(".xml"):            # a smaller sitemap, so open it too
+        to_visit += get_links(link)
+    else:                                # a normal page
+        to_visit.append(link)
 visited = set()          # pages we have already visited
 pages = []               # the text we collect from each page
 
@@ -60,3 +73,32 @@ with open("site_data.json", "w", encoding="utf-8") as file:
     json.dump(pages, file, ensure_ascii=False, indent=2)
 
 print("Done! Saved", len(pages), "pages.")
+
+
+# ---- Check: which pages in the sitemap did we miss? ----
+
+def get_links(url):
+    # Return every web address listed in a sitemap file
+    response = requests.get(url, timeout=15)
+    response.raise_for_status()  # stop with an error if the download failed
+    soup = BeautifulSoup(response.text, "html.parser")
+    return [tag.get_text(strip=True) for tag in soup.find_all("loc")]
+
+# The main sitemap may list pages, or list smaller sitemaps
+all_pages = []
+for link in get_links("https://www.sistersofcode.org/sitemap.xml"):
+    if link.endswith(".xml"):            # a smaller sitemap, so open it too
+        all_pages += get_links(link)
+    else:                                # a normal page
+        all_pages.append(link)
+
+# The pages we just collected
+saved = {page["url"].rstrip("/") for page in pages}
+
+# Keep only the pages that are not saved yet
+missing = [url for url in all_pages if url.rstrip("/") not in saved]
+
+print("Pages in sitemap:", len(all_pages))
+print("Missing pages:", len(missing))
+for url in missing:
+    print(url)
