@@ -133,7 +133,10 @@ KEYBOARD = ReplyKeyboardMarkup(
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Runs when someone sends /start
-    await update.message.reply_text("Hi! Ask me a question about Sisters of Code.")
+    await update.message.reply_text(
+        "Hi! Ask me a question about Sisters of Code by tapping a question below or typing your own question.",
+        reply_markup=KEYBOARD,   # this shows the suggestion buttons
+    )
 
 async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Runs for every normal text message
