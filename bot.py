@@ -165,10 +165,8 @@ async def answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # remove it from the reply, and use the number to pick the right web address.
     match = re.search(r"SOURCE:\s*(\d+|none)\s*$", reply.strip(), re.IGNORECASE)
     if match:
+        # Remove the "SOURCE: 2" line so the user doesn't see it (no link is added)
         reply = reply.strip()[:match.start()].strip()
-        choice = match.group(1)
-        if choice.isdigit() and 1 <= int(choice) <= len(best):
-            reply += "\n\nSource: " + best[int(choice) - 1]["url"]
         # Telegram refuses blank messages, so check before sending
     if not reply.strip():
         # Show in the terminal why Claude stopped, to help us find the cause
