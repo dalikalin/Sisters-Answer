@@ -10,7 +10,7 @@ import math    # for the maths that gives rare words more weight
 from datetime import date    # to know today's date
 from dotenv import load_dotenv                    # reads the .env file
 from anthropic import AsyncAnthropic              # lets us talk to Claude
-from telegram import Update
+from telegram import Update, ReplyKeyboardMarkup   # ReplyKeyboardMarkup makes the buttons
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 
 # Load the secrets from the .env file
@@ -115,6 +115,21 @@ def find_best_chunks(question, how_many=15):
 
     scored.sort(key=lambda pair: pair[0], reverse=True)   # best first
     return [chunk for score, chunk in scored[:how_many]]
+
+# The suggested questions. Each [ ] is one row, with one button in it.
+SUGGESTIONS = [
+    ["What programs do you offer?"],
+    ["Who can join Sisters of Code Clubs?"],
+    ["How can I become an Ambassador?"],
+    ["Where are you located?"],
+]
+
+# Turn the list into buttons
+KEYBOARD = ReplyKeyboardMarkup(
+    SUGGESTIONS,
+    resize_keyboard=True,   # keeps the buttons a small, neat size
+    is_persistent=True,     # keeps the buttons available during the chat
+)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Runs when someone sends /start
